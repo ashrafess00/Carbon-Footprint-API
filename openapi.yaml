@@ -279,8 +279,16 @@ components:
       type: object
       required: [weight_kg, distance_km, mode]
       properties:
-        weight_kg: { type: number, exclusiveMinimum: 0, example: 2.5 }
-        distance_km: { type: number, exclusiveMinimum: 0, example: 320 }
+        weight_kg:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          example: 2.5
+        distance_km:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          example: 320
         mode:
           type: string
           example: van
@@ -291,7 +299,11 @@ components:
       required: [material, weight_kg]
       properties:
         material: { type: string, example: cardboard }
-        weight_kg: { type: number, exclusiveMinimum: 0, example: 0.3 }
+        weight_kg:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          example: 0.3
     PackagingRequest:
       type: object
       required: [items]
@@ -305,22 +317,37 @@ components:
       properties:
         item: { type: string, example: jeans }
         category: { type: string, example: cosmetics }
-        weight_kg: { type: number, exclusiveMinimum: 0 }
-        price: { type: number, exclusiveMinimum: 0, example: 25 }
+        weight_kg:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        price:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          example: 25
         currency: { type: string, enum: [EUR, USD, GBP], default: EUR }
         quantity: { type: integer, minimum: 1, default: 1 }
     ElectricityRequest:
       type: object
       required: [kwh, country]
       properties:
-        kwh: { type: number, exclusiveMinimum: 0, example: 500 }
+        kwh:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          example: 500
         country: { type: string, example: IN, description: ISO code or country name }
     FactorRequest:
       type: object
       required: [factor_id, amount]
       properties:
         factor_id: { type: integer, example: 26737 }
-        amount: { type: number, exclusiveMinimum: 0, example: 2 }
+        amount:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          example: 2
     OrderRequest:
       type: object
       properties:

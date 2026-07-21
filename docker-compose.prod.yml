@@ -36,9 +36,11 @@ services:
       RAPIDAPI_PROXY_SECRET: ${RAPIDAPI_PROXY_SECRET:?set RAPIDAPI_PROXY_SECRET in .env}
       TRUST_PROXY: ${TRUST_PROXY:-1}
     ports:
-      # host:container — bound to loopback so only the local reverse proxy
-      # can reach it. Change 8080 if that port is taken on your box.
-      - "127.0.0.1:${API_BIND_PORT:-8080}:3000"
+      # host:container. API_BIND_ADDR controls exposure:
+      #   127.0.0.1 (default) -> only a local reverse proxy can reach it (needs a domain/TLS)
+      #   0.0.0.0             -> reachable directly on the server's public IP:port (no domain)
+      # Change API_BIND_PORT if 8080 is already taken on your box.
+      - "${API_BIND_ADDR:-127.0.0.1}:${API_BIND_PORT:-8090}:3000"
     depends_on:
       db:
         condition: service_healthy
