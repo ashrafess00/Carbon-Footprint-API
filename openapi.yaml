@@ -1,0 +1,394 @@
+openapi: 3.0.3
+info:
+  title: Carbon Footprint API (E-commerce)
+  version: 1.0.0
+  description: >
+    Estimate CO2-equivalent emissions of e-commerce orders — shipping,
+    packaging, products and electricity — from two official datasets:
+    ADEME Base Carbone (EU + world electricity, 149 countries) and UK DEFRA
+    GHG Conversion Factors 2026. Every response cites the exact emission
+    factor, its source, the calculation method and a confidence level.
+
+
+    Contains data from ADEME Base Carbone (Licence Ouverte / Etalab) and the
+    UK Government GHG Conversion Factors (Open Government Licence v3.0).
+  license:
+    name: MIT
+
+servers:
+  - url: https://YOUR-DEPLOYED-HOST
+    description: Replace with your deployed origin (RapidAPI proxies to it)
+
+tags:
+  - name: Estimate
+    description: Emission estimation endpoints
+  - name: Reference
+    description: Discover supported inputs and factors
+
+paths:
+  /v1/estimate/order:
+    post:
+      tags: [Estimate]
+      summary: Estimate a whole order
+      description: Any combination of shipping, packaging and products (at least one).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderRequest"
+            examples:
+              full:
+                value:
+                  region: EU
+                  shipping: { weight_kg: 3, distance_km: 250, mode: van }
+                  packaging: [{ material: cardboard, weight_kg: 0.4 }]
+                  products:
+                    - { item: jeans }
+                    - { item: tshirt_cotton, quantity: 2 }
+                    - { category: cosmetics, price: 25, currency: EUR }
+      responses:
+        "200":
+          description: Order estimate with breakdown and per-line detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /v1/estimate/shipping:
+    post:
+      tags: [Estimate]
+      summary: Estimate shipping emissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShippingRequest"
+            examples:
+              van:
+                value: { weight_kg: 2.5, distance_km: 320, mode: van, region: EU }
+      responses:
+        "200":
+          description: Shipping estimate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LineEstimate" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /v1/estimate/packaging:
+    post:
+      tags: [Estimate]
+      summary: Estimate packaging emissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackagingRequest"
+            examples:
+              box:
+                value:
+                  region: EU
+                  items:
+                    - { material: cardboard, weight_kg: 0.3 }
+                    - { material: plastic, weight_kg: 0.05 }
+      responses:
+        "200":
+          description: Packaging estimate (total + per-item)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PackagingResponse" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /v1/estimate/product:
+    post:
+      tags: [Estimate]
+      summary: Estimate one product's manufacturing emissions
+      description: >
+        Three paths, most precise first: `item` preset, `category`+`weight_kg`
+        (food only), or `category`+`price` (spend-based fallback).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+            examples:
+              itemPreset:
+                value: { item: jeans, quantity: 1 }
+              spendBased:
+                value: { category: cosmetics, price: 25, currency: EUR }
+      responses:
+        "200":
+          description: Product estimate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LineEstimate" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /v1/estimate/electricity:
+    post:
+      tags: [Estimate]
+      summary: Estimate electricity emissions by country
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElectricityRequest"
+            examples:
+              india:
+                value: { kwh: 500, country: IN }
+      responses:
+        "200":
+          description: Electricity estimate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LineEstimate" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /v1/estimate/factor:
+    post:
+      tags: [Estimate]
+      summary: Estimate against any ADEME factor by id
+      description: "`amount` is expressed in the factor's own unit (returned in the response)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FactorRequest"
+            examples:
+              cardboard:
+                value: { factor_id: 26737, amount: 2 }
+      responses:
+        "200":
+          description: Direct factor estimate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LineEstimate" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /v1/factors:
+    get:
+      tags: [Reference]
+      summary: Overview of curated factors + database metadata
+      responses:
+        "200": { description: OK }
+
+  /v1/factors/search:
+    get:
+      tags: [Reference]
+      summary: Search the full ADEME database
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2 }
+          example: jeans
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        "200": { description: Matching factors }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /v1/factors/{id}:
+    get:
+      tags: [Reference]
+      summary: One raw ADEME factor by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+          example: 27043
+      responses:
+        "200": { description: The factor }
+        "404": { description: Not found }
+
+  /v1/regions:
+    get:
+      tags: [Reference]
+      summary: Supported regions (EU, UK) and what each offers
+      responses:
+        "200": { description: OK }
+
+  /v1/modes:
+    get:
+      tags: [Reference]
+      summary: Supported shipping modes (per region)
+      responses:
+        "200": { description: OK }
+
+  /v1/materials:
+    get:
+      tags: [Reference]
+      summary: Supported packaging materials (per region)
+      responses:
+        "200": { description: OK }
+
+  /v1/items:
+    get:
+      tags: [Reference]
+      summary: Product item presets
+      responses:
+        "200": { description: OK }
+
+  /v1/categories:
+    get:
+      tags: [Reference]
+      summary: Product categories
+      responses:
+        "200": { description: OK }
+
+  /v1/countries:
+    get:
+      tags: [Reference]
+      summary: Countries with electricity grid factors (149)
+      responses:
+        "200": { description: OK }
+
+  /v1/methodology:
+    get:
+      tags: [Reference]
+      summary: Formulas, methods, confidence levels, sources, attribution
+      responses:
+        "200": { description: OK }
+
+components:
+  securitySchemes:
+    RapidAPIKey:
+      type: apiKey
+      in: header
+      name: X-RapidAPI-Key
+  schemas:
+    Region:
+      type: string
+      enum: [EU, UK]
+      default: EU
+    ShippingRequest:
+      type: object
+      required: [weight_kg, distance_km, mode]
+      properties:
+        weight_kg: { type: number, exclusiveMinimum: 0, example: 2.5 }
+        distance_km: { type: number, exclusiveMinimum: 0, example: 320 }
+        mode:
+          type: string
+          example: van
+          enum: [van, van_electric, truck_rigid, truck_articulated, rail, sea, air_short, air_long]
+        region: { $ref: "#/components/schemas/Region" }
+    PackagingItem:
+      type: object
+      required: [material, weight_kg]
+      properties:
+        material: { type: string, example: cardboard }
+        weight_kg: { type: number, exclusiveMinimum: 0, example: 0.3 }
+    PackagingRequest:
+      type: object
+      required: [items]
+      properties:
+        region: { $ref: "#/components/schemas/Region" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PackagingItem" }
+    ProductRequest:
+      type: object
+      properties:
+        item: { type: string, example: jeans }
+        category: { type: string, example: cosmetics }
+        weight_kg: { type: number, exclusiveMinimum: 0 }
+        price: { type: number, exclusiveMinimum: 0, example: 25 }
+        currency: { type: string, enum: [EUR, USD, GBP], default: EUR }
+        quantity: { type: integer, minimum: 1, default: 1 }
+    ElectricityRequest:
+      type: object
+      required: [kwh, country]
+      properties:
+        kwh: { type: number, exclusiveMinimum: 0, example: 500 }
+        country: { type: string, example: IN, description: ISO code or country name }
+    FactorRequest:
+      type: object
+      required: [factor_id, amount]
+      properties:
+        factor_id: { type: integer, example: 26737 }
+        amount: { type: number, exclusiveMinimum: 0, example: 2 }
+    OrderRequest:
+      type: object
+      properties:
+        region: { $ref: "#/components/schemas/Region" }
+        shipping: { $ref: "#/components/schemas/ShippingRequest" }
+        packaging:
+          type: array
+          items: { $ref: "#/components/schemas/PackagingItem" }
+        products:
+          type: array
+          items: { $ref: "#/components/schemas/ProductRequest" }
+    FactorSummary:
+      type: object
+      properties:
+        id: { type: string }
+        label: { type: string }
+        co2e_kg_per_unit: { type: number }
+        activity_unit: { type: string }
+        ademe_id: { type: integer }
+        source: { type: string }
+    LineEstimate:
+      type: object
+      properties:
+        type: { type: string, example: shipping }
+        co2e_kg: { type: number, example: 0.484 }
+        method: { type: string, example: distance_weight_based }
+        confidence: { type: string, example: high }
+        region: { type: string, example: EU }
+        input: { type: object }
+        factor: { $ref: "#/components/schemas/FactorSummary" }
+        methodology: { type: string, example: /v1/methodology }
+    PackagingResponse:
+      type: object
+      properties:
+        co2e_kg: { type: number }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/LineEstimate" }
+    OrderResponse:
+      type: object
+      properties:
+        total_co2e_kg: { type: number, example: 6.11 }
+        unit: { type: string, example: kg CO2e }
+        breakdown:
+          type: object
+          properties:
+            shipping: { type: number }
+            packaging: { type: number }
+            products: { type: number }
+        details:
+          type: array
+          items: { $ref: "#/components/schemas/LineEstimate" }
+        methodology: { type: string, example: /v1/methodology }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: unknown_shipping_mode }
+            message: { type: string }
+            details: { type: object }
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+security:
+  - RapidAPIKey: []

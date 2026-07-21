@@ -1,0 +1,48 @@
+# Production stack for a VPS that already runs other services behind a
+# reverse proxy (nginx / Caddy / Traefik on the host).
+#
+# Deploy:
+#   cp .env.production.example .env      # then fill in the secrets
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Design:
+#   - Postgres is NOT published to the host (internal network only).
+#   - The API is bound to 127.0.0.1 only, so it is unreachable from the public
+#     internet directly — your host reverse proxy terminates TLS and forwards
+#     to it. Combined with RAPIDAPI_PROXY_SECRET this is defense in depth.
+#   - Secrets come from .env (gitignored), never from this file.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: carbon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: carbon
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carbon -d carbon"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgres://carbon:${POSTGRES_PASSWORD}@db:5432/carbon
+      RAPIDAPI_PROXY_SECRET: ${RAPIDAPI_PROXY_SECRET:?set RAPIDAPI_PROXY_SECRET in .env}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+    ports:
+      # host:container — bound to loopback so only the local reverse proxy
+      # can reach it. Change 8080 if that port is taken on your box.
+      - "127.0.0.1:${API_BIND_PORT:-8080}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,28 @@
+# Render.com blueprint — one-click deploy of the API + managed Postgres.
+# Deploy: push to a Git repo, then Render > New > Blueprint > pick this repo.
+#
+# The Docker image already imports the ADEME + DEFRA data on first boot
+# (idempotent) and then serves, so no separate migration/seed step is needed.
+services:
+  - type: web
+    name: carbon-footprint-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter # free tier also works; starter avoids cold starts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: carbon-db
+          property: connectionString
+      # Paste the value from your RapidAPI provider dashboard (Security tab).
+      # Marked sync:false so it is set manually in the Render UI, not in git.
+      - key: RAPIDAPI_PROXY_SECRET
+        sync: false
+
+databases:
+  - name: carbon-db
+    plan: free
+    postgresMajorVersion: "16"

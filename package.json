@@ -1,0 +1,32 @@
+{
+  "name": "carbon-footprint-api",
+  "version": "1.0.0",
+  "description": "E-commerce carbon footprint estimation API — shipping, packaging and product emissions with transparent factors and sources.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "import": "node scripts/import-ademe.js && node scripts/import-defra.js",
+    "import:ademe": "node scripts/import-ademe.js",
+    "import:defra": "node scripts/import-defra.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "carbon",
+    "co2",
+    "emissions",
+    "ecommerce",
+    "sustainability",
+    "api"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "express": "^5.2.1",
+    "helmet": "^8.3.0",
+    "pg": "^8.22.0"
+  }
+}
